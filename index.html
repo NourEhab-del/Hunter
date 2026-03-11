@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HUNTER SYSTEM - أفضل ذكاء اصطناعي</title>
+    <script src="https://www.gstatic.com/firebasejs/9.1.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.0/firebase-database-compat.js"></script>
+    <style>
+        :root { --bg: #020617; --card: #0f172a; --hunter-gold: #fbbf24; --text: #f8fafc; --danger: #ef4444; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', Tahoma, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; min-height: 100vh; width: 100vw; box-sizing: border-box; }
+        
+        .company-header { color: var(--hunter-gold); font-weight: 900; letter-spacing: 3px; margin-top: 10px; font-size: 16px; text-transform: uppercase; }
+        .top-bar { width: 100%; max-width: 450px; text-align: center; background: linear-gradient(145deg, #1e293b, #020617); padding: 15px; border-radius: 15px; margin: 15px 0 25px 0; border: 1px solid var(--hunter-gold); cursor: pointer; user-select: none; box-shadow: 0 0 15px rgba(251, 191, 36, 0.1); }
+        
+        h1 { font-size: 26px; margin-bottom: 5px; text-align: center; color: var(--text); }
+        .sub-title { color: #94a3b8; margin-bottom: 30px; font-size: 16px; }
+
+        .vote-card { background: var(--card); border-radius: 15px; padding: 20px; margin-bottom: 15px; width: 100%; max-width: 450px; border: 1px solid #1e293b; transition: 0.3s ease; }
+        .vote-card:hover { border-color: var(--hunter-gold); }
+        .bar-bg { background: #1e293b; height: 10px; border-radius: 5px; margin: 15px 0; overflow: hidden; }
+        .bar-fill { background: linear-gradient(90deg, #d97706, var(--hunter-gold)); height: 100%; width: 0%; transition: 1.5s cubic-bezier(0.1, 0.7, 1.0, 0.1); }
+        
+        .btn-vote { width: 100%; padding: 14px; border-radius: 10px; border: none; background: var(--hunter-gold); color: #020617; font-weight: 800; cursor: pointer; transition: 0.2s; font-size: 16px; }
+        .btn-vote:active { transform: scale(0.98); }
+        .btn-vote:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+        
+        /* لوحة التحكم السرية */
+        #admin-panel { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.98); z-index: 1000; padding: 25px; box-sizing: border-box; overflow-y: auto; }
+        .admin-item { background: #1e293b; padding: 15px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--hunter-gold); display: flex; justify-content: space-between; align-items: center; }
+        .admin-input { background: #020617; border: 1px solid #334155; color: var(--hunter-gold); padding: 8px; border-radius: 6px; width: 60px; text-align: center; font-size: 18px; }
+        .admin-btn { background: var(--hunter-gold); color: #020617; border: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="company-header">HUNTER COMPANY</div>
+    <div class="top-bar" onclick="checkAdmin()">
+        <span>🛡️ THE HUNTER SYSTEM | 5000%</span>
+    </div>
+
+    <h1>مشروع أفضل ذكاء اصطناعي</h1>
+    <p class="sub-title">تصويت رسمي تحت إشراف صاحب الشركة: نـور</p>
+
+    <div id="apps-container" style="width: 100%; max-width: 450px;"></div>
+
+    <div id="admin-panel">
+        <h2 style="color: var(--hunter-gold); text-align: center;">🎯 غرفة عمليات HUNTER</h2>
+        <div id="admin-controls"></div>
+        <hr style="border: 0.5px solid #334155; margin: 20px 0;">
+        <button class="btn-vote" style="background: var(--danger); color: white;" onclick="resetVotes()">تصفير الأصوات + صيد جديد</button>
+        <button class="btn-vote" style="background: #475569; color: white; margin-top: 15px;" onclick="document.getElementById('admin-panel').style.display='none'">الخروج من النظام</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCU4vwVHhr3A6CzxEAxZy9LoLkfe7yeA2k",
+            authDomain: "nour-ai-system.firebaseapp.com",
+            projectId: "nour-ai-system",
+            databaseURL: "https://nour-ai-system-default-rtdb.firebaseio.com/",
+            storageBucket: "nour-ai-system.firebasestorage.app",
+            messagingSenderId: "32540325146",
+            appId: "1:32540325146:web:67b4e2c216cf0d575828a3"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let hasVoted = localStorage.getItem('voted_hunter_2026') === 'true';
+        let clicks = 0;
+
+        function checkAdmin() {
+            clicks++;
+            if(clicks >= 5) { document.getElementById('admin-panel').style.display = 'block'; clicks = 0; }
+            setTimeout(() => { clicks = 0; }, 3000);
+        }
+
+        function syncUI() {
+            db.ref('ai_contest').on('value', (snap) => {
+                const data = snap.val() || { "ChatGPT": 0, "Gimini 3 Flash": 0, "Qwen Chat": 0 };
+                const container = document.getElementById('apps-container');
+                const adminContainer = document.getElementById('admin-controls');
+                container.innerHTML = '';
+                adminContainer.innerHTML = '';
+
+                for (let name in data) {
+                    let count = data[name];
+                    
+                    // كروت التصويت
+                    container.innerHTML += `
+                        <div class="vote-card">
+                            <div style="display:flex; justify-content:space-between"><b>${name}</b><span style="color:var(--hunter-gold)">${count} صوت</span></div>
+                            <div class="bar-bg"><div class="bar-fill" style="width: ${Math.min(count, 100)}%"></div></div>
+                            <button class="btn-vote" ${hasVoted ? 'disabled' : ''} onclick="vote('${name}')">
+                                ${hasVoted ? 'تم تسجيل صوتك بنجاح' : 'صوّت لـ ' + name}
+                            </button>
+                        </div>`;
+                    
+                    // واجهة لوحة التحكم
+                    adminContainer.innerHTML += `
+                        <div class="admin-item">
+                            <span>${name}</span>
+                            <div>
+                                <input type="number" class="admin-input" id="inp-${name}" value="${count}">
+                                <button class="admin-btn" onclick="updateVote('${name}')">حفظ</button>
+                            </div>
+                        </div>`;
+                }
+            });
+        }
+
+        function vote(name) {
+            if(hasVoted) return;
+            db.ref('ai_contest/' + name).transaction(v => (v || 0) + 1);
+            localStorage.setItem('voted_hunter_2026', 'true');
+            hasVoted = true;
+            syncUI();
+        }
+
+        function updateVote(name) {
+            const val = parseInt(document.getElementById('inp-' + name).value);
+            db.ref('ai_contest/' + name).set(val);
+            alert('تم التعديل يا صاحب الشركة 🎯');
+        }
+
+        function resetVotes() {
+            if(confirm('سيادة صاحب الشركة، هل تريد تصفير كل الأصوات؟')) {
+                db.ref('ai_contest').set({ "ChatGPT": 0, "Gimini 3 Flash": 0, "Qwen Chat": 0 });
+                localStorage.removeItem('voted_hunter_2026');
+                hasVoted = false;
+                document.getElementById('admin-panel').style.display = 'none';
+                syncUI();
+            }
+        }
+
+        syncUI();
+    </script>
+</body>
+</html>
